@@ -23,9 +23,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-iww6vl#ol4du!*th!nhrl8_%0=ebdt&vgw=2%17)qtxmb8uibm'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = False
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['swadishta-restaurant.onrender.com', 'localhost', '127.0.0.1']
 
 
 # Application definition
@@ -89,19 +89,12 @@ WSGI_APPLICATION = 'Swadishta_Restau.wsgi.application'
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 import os
-from dotenv import load_dotenv
-
-load_dotenv()
+import dj_database_url
 
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': os.getenv('DB_NAME'),
-        'USER': os.getenv('DB_USER'),
-        'PASSWORD': os.getenv('DB_PASSWORD'),
-        'HOST': os.getenv('DB_HOST'),
-        'PORT': os.getenv('DB_PORT'),
-    }
+    'default': dj_database_url.config(
+        default=os.environ.get('DATABASE_URL')
+    )
 }
 
 
@@ -177,6 +170,6 @@ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
-EMAIL_HOST_USER = 'your_restaurant_email'      # ← your Gmail
-EMAIL_HOST_PASSWORD = 'ur_gamil_password'      # ← Gmail app password
-DEFAULT_FROM_EMAIL = 'Swadishta Restaurant <your_restaurant_email>'
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER')    # ← your Gmail
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD')   # ← Gmail app password
+DEFAULT_FROM_EMAIL = 'Swadishta Restaurant <your company Gmail>'
