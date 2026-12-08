@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 from .models import Order, OrderItem, Bill
 from menu.models import MenuItem
@@ -35,37 +36,37 @@ class OrderCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Order must have at least one item."
             )
-        return items
-
-    def create(self, validated_data):
-        items_data = validated_data.pop('items')
-        # Create the order first
-        order = Order.objects.create(**validated_data)
-
-        for item_data in items_data:
+        for item_data in items:
             menu_item = item_data['menu_item']
-
-            # Check item is available
             if not menu_item.is_available:
                 raise serializers.ValidationError(
                     f"{menu_item.name} is currently not available."
                 )
+        return items
 
-            OrderItem.objects.create(
+    @transaction.atomic
+    def create(self, validated_data):
+        items_data = validated_data.pop('items')
+        order = Order.objects.create(**validated_data)
+
+        order_items = [
+            OrderItem(
                 order=order,
-                menu_item=menu_item,
+                menu_item=item_data['menu_item'],
                 quantity=item_data['quantity'],
-                price_at_order=menu_item.price  # freeze price at order time
+                price_at_order=item_data['menu_item'].price,
             )
-
+            for item_data in items_data
+        ]
+        OrderItem.objects.bulk_create(order_items)
         return order
-    
+
     def to_representation(self, instance):
-        # ← After creation, return full readable response
         return OrderReadSerializer(
             instance,
             context=self.context
         ).data
+
 
 class OrderReadSerializer(serializers.ModelSerializer):
     """Used when reading/displaying orders"""
@@ -97,7 +98,6 @@ class OrderStatusUpdateSerializer(serializers.ModelSerializer):
 
     def validate_status(self, value):
         current = self.instance.status
-        # Define allowed transitions
         allowed = {
             'pending':   ['preparing', 'cancelled'],
             'preparing': ['ready', 'cancelled'],

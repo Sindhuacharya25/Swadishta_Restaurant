@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swadishta Restaurant — Full-Stack Ordering & API Portal</title>
+  <style>
+    :root {
+      --bg: #0f172a; --card: #1e293b; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #f97316;
+      --accent-hover: #ea580c; --green: #22c55e; --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+    header {
+      background: var(--card); border-bottom: 1px solid var(--border);
+      padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
+    }
+    .brand h1 { font-size: 1.3rem; color: var(--accent); }
+    .brand p { font-size: 0.8rem; color: var(--muted); }
+    .nav-links a {
+      color: var(--blue); text-decoration: none; font-size: 0.85rem; margin-right: 14px; font-weight: 600;
+    }
+    .nav-links a:hover { text-decoration: underline; }
+    .badge { background: #334155; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; color: var(--blue); }
+    .container { max-width: 1180px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: 1.55fr 1fr; gap: 20px; }
+    @media (max-width: 850px) { .container { grid-template-columns: 1fr; } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+    h2 { font-size: 1.02rem; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    input, select {
+      width: 100%; padding: 9px 12px; margin-bottom: 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; color: var(--text); font-size: 0.9rem;
+    }
+    button {
+      background: var(--accent); color: white; border: none; padding: 9px 14px;
+      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.85rem; transition: 0.15s;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.success { background: #16a34a; }
+    .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .menu-item { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between; }
+    .menu-item h3 { font-size: 0.95rem; }
+    .menu-item p { font-size: 0.8rem; color: var(--muted); margin: 4px 0 10px; }
+    .price-row { display: flex; justify-content: space-between; align-items: center; }
+    .price { font-weight: 700; color: var(--green); }
+    .order-card { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 10px; font-size: 0.85rem; }
+    .status-pill { padding: 2px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; background: #334155; }
+    .api-console { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+    pre {
+      background: #020617; border: 1px solid var(--border); border-radius: 8px; padding: 12px;
+      font-size: 0.78rem; color: #38bdf8; overflow-x: auto; max-height: 220px;
+    }
+    .flex-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>Swadishta Restaurant</h1>
+    <p>Django REST Framework + PostgreSQL + JWT Role-Based Full-Stack Portal</p>
+  </div>
+  <div class="flex-row" style="align-items:center;">
+    <div class="nav-links">
+      <a href="/api/docs/" target="_blank">Swagger API Docs ↗</a>
+      <a href="/admin/" target="_blank">Admin Panel ↗</a>
+    </div>
+    <span id="userBadge" class="badge">Guest (Unauthenticated)</span>
+    <button id="logoutBtn" class="secondary" style="display:none;" onclick="logout()">Logout</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- LEFT COLUMN: MENU & ORDERS -->
+  <div>
+    <div class="card">
+      <h2>
+        <span>1. Live Menu (GET /api/menu/items/)</span>
+        <button class="secondary" onclick="loadMenu()">Refresh</button>
+      </h2>
+      <div class="flex-row" style="margin-bottom:10px;">
+        <input id="searchInput" placeholder="Search dish (e.g., Paneer, Biryani)..." oninput="loadMenu()" style="flex:2; margin:0;" />
+        <select id="sortSelect" onchange="loadMenu()" style="flex:1; margin:0;">
+          <option value="name">Sort: Name</option>
+          <option value="price">Price: Low to High</option>
+          <option value="-price">Price: High to Low</option>
+        </select>
+      </div>
+      <div id="menuGrid" class="menu-grid">Loading menu from API...</div>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>3. Live Orders & 18% GST Billing</span>
+        <button class="secondary" onclick="loadOrders()">Sync Orders</button>
+      </h2>
+      <div id="ordersList"><p style="color:var(--muted); font-size:0.85rem;">Login or click Quick Register Customer to view and place orders.</p></div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: AUTH, CART, BOOKING & REPORTS -->
+  <div>
+    <div class="card">
+      <h2>2. JWT Auth (POST /api/auth/login/)</h2>
+      <input id="username" placeholder="Username" />
+      <input id="password" type="password" placeholder="Password" />
+      <div class="flex-row">
+        <button onclick="login()">Login</button>
+        <button class="secondary" onclick="registerDemoCustomer()">Quick Register Customer</button>
+      </div>
+      <p style="font-size:0.78rem; color:var(--muted); margin-top:10px;">
+        Recruiter Demo: Click <b>Quick Register Customer</b> to create an instant test account, obtain a JWT Bearer token, and test live ordering.
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Your Cart (POST /api/orders/)</h2>
+      <div id="cartItems" style="font-size:0.85rem; color:var(--muted); margin-bottom:10px;">Cart is empty. Add dishes from the menu.</div>
+      <input id="orderNotes" placeholder="Cooking instructions (optional)..." />
+      <button style="width:100%;" onclick="placeOrder()">Place Order via REST API</button>
+    </div>
+
+    <div class="card">
+      <h2>Table Reservation (POST /api/bookings/)</h2>
+      <select id="tableSelect"><option value="">Login to load active tables...</option></select>
+      <div class="flex-row">
+        <input id="bookDate" type="date" style="flex:1;" />
+        <input id="bookTime" type="time" value="19:30" style="flex:1;" />
+      </div>
+      <input id="bookGuests" type="number" min="1" max="20" value="2" placeholder="Number of guests" />
+      <button style="width:100%;" class="secondary" onclick="bookTable()">Reserve Table</button>
+    </div>
+
+    <div class="card" id="reportCard" style="display:none;">
+      <h2>
+        <span>Manager Daily Report</span>
+        <button class="secondary" onclick="loadDailyReport()">Load</button>
+      </h2>
+      <div id="reportBox" style="font-size:0.85rem; color:var(--muted);">Click Load to fetch revenue & GST summary.</div>
+    </div>
+  </div>
+</div>
+
+<!-- LIVE HTTP INSPECTOR -->
+<div class="api-console">
+  <div class="card">
+    <h2>Live HTTP Request / Response Inspector (Frontend ↔ Django REST API)</h2>
+    <pre id="apiLog">Ready. Every click above sends a real fetch() HTTP request to your Django backend...</pre>
+  </div>
+</div>
+
+<script>
+  let accessToken = localStorage.getItem('swadishta_access') || '';
+  let refreshToken = localStorage.getItem('swadishta_refresh') || '';
+  let currentUser = null;
+  let cart = {};
+
+  async function apiFetch(url, options = {}) {
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    if (accessToken) headers['Authorization'] = `Bearer ${accessToken}`;
+
+    const method = options.method || 'GET';
+    const res = await fetch(url, { ...options, headers });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+
+    document.getElementById('apiLog').textContent =
+      `${method} ${url}  -->  HTTP ${res.status} ${res.statusText}\n\n` +
+      JSON.stringify(data, null, 2);
+
+    return { ok: res.ok, status: res.status, data };
+  }
+
+  async function loadMenu() {
+    const search = document.getElementById('searchInput').value;
+    const ordering = document.getElementById('sortSelect').value;
+    const res = await apiFetch(`/api/menu/items/?search=${encodeURIComponent(search)}&ordering=${ordering}`);
+    const grid = document.getElementById('menuGrid');
+
+    if (!res.ok || !res.data.length) {
+      grid.innerHTML = `<p style="color:var(--muted); font-size:0.85rem;">No menu items found yet. Log into /admin/ as Manager to add dishes!</p>`;
+      return;
+    }
+
+    grid.innerHTML = res.data.map(item => `
+      <div class="menu-item">
+        <div>
+          <h3>${item.name}</h3>
+          <p>${item.category_name || 'Special'} • ${item.description || 'Freshly prepared'}</p>
+        </div>
+        <div class="price-row">
+          <span class="price">₹${item.price}</span>
+          ${item.is_available
+            ? `<button onclick="addToCart(${item.id}, '${item.name.replace(/'/g, "\\'")}', ${item.price})">+ Add</button>`
+            : `<span style="color:#ef4444; font-size:0.78rem;">Sold Out</span>`}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function login() {
+    const username = document.getElementById('username').value.trim();
+    const password = document.getElementById('password').value;
+    const res = await apiFetch('/api/auth/login/', {
+      method: 'POST',
+      body: JSON.stringify({ username, password })
+    });
+    if (res.ok) {
+      accessToken = res.data.access;
+      refreshToken = res.data.refresh;
+      localStorage.setItem('swadishta_access', accessToken);
+      localStorage.setItem('swadishta_refresh', refreshToken);
+      await fetchProfile();
+    } else {
+      alert(res.data.detail || 'Login failed');
+    }
+  }
+
+  async function registerDemoCustomer() {
+    const rand = Math.floor(1000 + Math.random() * 9000);
+    const username = `guest_${rand}`;
+    const password = `Swadishta@${rand}`;
+    const res = await apiFetch('/api/auth/register/', {
+      method: 'POST',
+      body: JSON.stringify({
+        username, password, password2: password,
+        email: `${username}@example.com`, first_name: 'Demo', last_name: 'Recruiter'
+      })
+    });
+    if (res.ok) {
+      document.getElementById('username').value = username;
+      document.getElementById('password').value = password;
+      await login();
+    } else {
+      alert('Registration error: ' + JSON.stringify(res.data));
+    }
+  }
+
+  async function fetchProfile() {
+    if (!accessToken) return;
+    const res = await apiFetch('/api/auth/me/');
+    if (res.ok) {
+      currentUser = res.data;
+      document.getElementById('userBadge').textContent = `${currentUser.username} (${currentUser.role.toUpperCase()})`;
+      document.getElementById('logoutBtn').style.display = 'inline-block';
+      if (currentUser.role === 'manager') {
+        document.getElementById('reportCard').style.display = 'block';
+      }
+      loadOrders();
+      loadTables();
+    } else {
+      logout();
+    }
+  }
+
+  function logout() {
+    accessToken = ''; refreshToken = ''; currentUser = null;
+    localStorage.removeItem('swadishta_access');
+    localStorage.removeItem('swadishta_refresh');
+    document.getElementById('userBadge').textContent = 'Guest (Unauthenticated)';
+    document.getElementById('logoutBtn').style.display = 'none';
+    document.getElementById('reportCard').style.display = 'none';
+    document.getElementById('ordersList').innerHTML = '<p style="color:var(--muted);">Logged out.</p>';
+  }
+
+  function addToCart(id, name, price) {
+    if (!cart[id]) cart[id] = { name, price, quantity: 0 };
+    cart[id].quantity += 1;
+    renderCart();
+  }
+
+  function renderCart() {
+    const el = document.getElementById('cartItems');
+    const entries = Object.entries(cart);
+    if (!entries.length) { el.textContent = 'Cart is empty.'; return; }
+    let total = 0;
+    el.innerHTML = entries.map(([id, item]) => {
+      const sub = item.price * item.quantity;
+      total += sub;
+      return `<div>• ${item.name} × ${item.quantity} = <b>₹${sub.toFixed(2)}</b></div>`;
+    }).join('') + `<div style="margin-top:8px; color:var(--green); font-weight:700;">Total: ₹${total.toFixed(2)}</div>`;
+  }
+
+  async function placeOrder() {
+    if (!accessToken) return alert('Please login or click "Quick Register Customer" first!');
+    const items = Object.entries(cart).map(([id, item]) => ({
+      menu_item: parseInt(id), quantity: item.quantity
+    }));
+    if (!items.length) return alert('Add at least one dish to cart!');
+
+    const res = await apiFetch('/api/orders/', {
+      method: 'POST',
+      body: JSON.stringify({ items, notes: document.getElementById('orderNotes').value })
+    });
+    if (res.ok) {
+      cart = {}; renderCart();
+      document.getElementById('orderNotes').value = '';
+      loadOrders();
+    } else {
+      alert('Order failed: ' + JSON.stringify(res.data));
+    }
+  }
+
+  async function loadOrders() {
+    if (!accessToken) return;
+    const res = await apiFetch('/api/orders/');
+    const box = document.getElementById('ordersList');
+    if (!res.ok || !res.data.length) {
+      box.innerHTML = '<p style="color:var(--muted); font-size:0.85rem;">No orders yet. Place your first order from the menu!</p>';
+      return;
+    }
+    const nextStatus = { pending: 'preparing', preparing: 'ready', ready: 'delivered' };
+    box.innerHTML = res.data.map(o => `
+      <div class="order-card">
+        <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+          <b>Order #${o.id} (${o.customer_name})</b>
+          <span class="status-pill">${o.status}</span>
+        </div>
+        <div style="color:var(--muted); margin-bottom:8px;">
+          ${o.items.map(i => `${i.quantity}× ${i.menu_item_name}`).join(', ')} — <b>₹${o.total_price}</b>
+        </div>
+        <div class="flex-row">
+          ${(currentUser && ['staff','manager'].includes(currentUser.role) && nextStatus[o.status])
+            ? `<button class="secondary" onclick="advanceOrder(${o.id}, '${nextStatus[o.status]}')">Mark ${nextStatus[o.status].toUpperCase()}</button>`
+            : ''}
+          ${(currentUser && currentUser.role === 'manager' && o.status === 'delivered')
+            ? `<button class="success" onclick="generateBill(${o.id})">Generate 18% GST Bill</button>`
+            : ''}
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function advanceOrder(orderId, status) {
+    await apiFetch(`/api/orders/${orderId}/status/`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status })
+    });
+    loadOrders();
+  }
+
+  async function generateBill(orderId) {
+    const res = await apiFetch(`/api/orders/${orderId}/bill/`, { method: 'POST' });
+    if (res.ok) {
+      alert(`Bill #${res.data.id} Created! Grand Total (incl. 18% GST): ₹${res.data.grand_total}`);
+    } else {
+      alert(res.data.error || 'Could not create bill');
+    }
+  }
+
+  async function loadTables() {
+    const res = await apiFetch('/api/bookings/tables/');
+    const sel = document.getElementById('tableSelect');
+    if (res.ok && res.data.length) {
+      sel.innerHTML = res.data.map(t => `<option value="${t.id}">Table #${t.number} (Seats ${t.capacity})</option>`).join('');
+    } else {
+      sel.innerHTML = '<option value="">No active tables configured</option>';
+    }
+  }
+
+  async function bookTable() {
+    if (!accessToken) return alert('Login first to reserve a table!');
+    const table = document.getElementById('tableSelect').value;
+    const date = document.getElementById('bookDate').value;
+    const time_slot = document.getElementById('bookTime').value;
+    const guests = parseInt(document.getElementById('bookGuests').value);
+    if (!table || !date) return alert('Select a table and date!');
+
+    const res = await apiFetch('/api/bookings/', {
+      method: 'POST',
+      body: JSON.stringify({ table: parseInt(table), date, time_slot, guests })
+    });
+    if (res.ok) {
+      alert(`Table reserved for ${date} at ${time_slot}!`);
+    } else {
+      alert('Booking failed: ' + JSON.stringify(res.data));
+    }
+  }
+
+  async function loadDailyReport() {
+    const res = await apiFetch('/api/reports/daily/');
+    if (res.ok) {
+      const s = res.data.summary;
+      document.getElementById('reportBox').innerHTML = `
+        <div>• Orders Today: <b>${s.total_orders}</b></div>
+        <div>• Bookings Today: <b>${s.total_bookings}</b> (${s.confirmed_bookings} confirmed)</div>
+        <div>• Paid Revenue: <b>₹${s.total_revenue}</b> + GST ₹${s.total_tax} = <b>₹${s.grand_total_revenue}</b></div>
+      `;
+    }
+  }
+
+  document.getElementById('bookDate').valueAsDate = new Date();
+  loadMenu();
+  fetchProfile();
+</script>
+</body>
+</html>

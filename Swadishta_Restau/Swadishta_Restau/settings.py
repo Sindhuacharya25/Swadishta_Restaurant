@@ -23,7 +23,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-iww6vl#ol4du!*th!nhrl8_%0=ebdt&vgw=2%17)qtxmb8uibm'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = True
 
 ALLOWED_HOSTS = ['swadishta-restaurant.onrender.com', 'localhost', '127.0.0.1']
 
@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+     'drf_spectacular',
 
     #third_party 
     'rest_framework',
@@ -70,7 +71,7 @@ ROOT_URLCONF = 'Swadishta_Restau.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -93,7 +94,8 @@ import dj_database_url
 
 DATABASES = {
     'default': dj_database_url.config(
-        default=os.environ.get('DATABASE_URL')
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
     )
 }
 
@@ -153,6 +155,13 @@ REST_FRAMEWORK = {
         'booking': '10/day',
         'order': '50/day',
     }
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'Swadishta Restaurant Management API',
+    'DESCRIPTION': 'Role-based Restaurant Ordering, Table Reservations, GST Billing & Daily Analytics API',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
 }
 
 from datetime import timedelta   #--phase 2

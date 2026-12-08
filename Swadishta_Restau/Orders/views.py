@@ -3,6 +3,7 @@ from rest_framework import generics, status
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from django.db import transaction
 from django.utils import timezone
 from .models import Order, Bill
 from .serializers import (
@@ -65,40 +66,40 @@ class BillCreateView(APIView):
     permission_classes = [IsManager]
 
     def post(self, request, order_id):
-        try:
-            order = Order.objects.prefetch_related(
-                'items'
-            ).get(id=order_id)
-        except Order.DoesNotExist:
-            return Response(
-                {"error": "Order not found."},
-                status=status.HTTP_404_NOT_FOUND
+        with transaction.atomic():
+            try:
+                order = (
+                    Order.objects.select_for_update()
+                    .prefetch_related('items')
+                    .get(id=order_id)
+                )
+            except Order.DoesNotExist:
+                return Response(
+                    {"error": "Order not found."},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+
+            if order.status != 'delivered':
+                return Response(
+                    {"error": "Can only generate bill for delivered orders."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            if hasattr(order, 'bill'):
+                return Response(
+                    {"error": "Bill already exists for this order."},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
+
+            total = order.total_price
+            tax = round(total * 18 / 100, 2)
+
+            bill = Bill.objects.create(
+                order=order,
+                total_amount=total,
+                tax=tax,
+                status='unpaid'
             )
-
-        # Can only bill a delivered order
-        if order.status != 'delivered':
-            return Response(
-                {"error": "Can only generate bill for delivered orders."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Check bill doesn't already exist
-        if hasattr(order, 'bill'):
-            return Response(
-                {"error": "Bill already exists for this order."},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-
-        # Calculate totals
-        total = order.total_price
-        tax = round(total * 18 / 100, 2)   # 18% GST
-
-        bill = Bill.objects.create(
-            order=order,
-            total_amount=total,
-            tax=tax,
-            status='unpaid'
-        )
 
         serializer = BillSerializer(bill)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -107,28 +108,23 @@ class BillCreateView(APIView):
 class BillDetailView(generics.RetrieveUpdateAPIView):
     """View and update bill (mark as paid)"""
     serializer_class = BillSerializer
-    #lookup_field = 'order_id'           # ← add this line
-    #lookup_url_kwarg = 'order_id'       # ← add this line
 
     def get_permissions(self):
         if self.request.method == 'GET':
             return [IsAuthenticated()]
-        return [IsManager()]            # only manager marks as paid
+        return [IsManager()]
 
     def get_queryset(self):
         user = self.request.user
         if user.role in ['manager', 'staff']:
             return Bill.objects.select_related('order').all()
-        # Customer can only see their own bill
-        return Bill.objects.select_related(
-            'order'
-        ).filter(order__customer=user)   # ORM lookup across FK
+        return Bill.objects.select_related('order').filter(order__customer=user)
 
     def perform_update(self, serializer):
-        if serializer.validated_data.get('status') == 'paid':
-            bill = serializer.save(paid_at=timezone.now())
-            # Send receipt email automatically
-            send_receipt_email(bill)
-        else:
-            serializer.save()
-# Create your views here.
+        with transaction.atomic():
+            bill = Bill.objects.select_for_update().get(pk=serializer.instance.pk)
+            if serializer.validated_data.get('status') == 'paid' and bill.status != 'paid':
+                updated_bill = serializer.save(paid_at=timezone.now())
+                send_receipt_email(updated_bill)
+            else:
+                serializer.save()
